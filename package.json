@@ -11,7 +11,9 @@
   "dependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.10",
+    "antd": "^5.27.4",
     "bcryptjs": "^3.0.2",
+    "framer-motion": "^12.23.18",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.18.1",
     "next": "15.5.3",
