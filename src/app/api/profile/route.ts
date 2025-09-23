@@ -23,6 +23,20 @@ export async function GET(req: NextRequest) {
   }
 }
 
+type UpdateData = {
+  name?: string;
+  bio?: string;
+  skills?: string[];
+  experience?: number;
+  education?: string;
+  resumeUrl?: string;
+  portfolioUrl?: string;
+  contactNumber?: string;
+  location?: string;
+  profileImage?: string;
+  company?: string;
+};
+
 // ✅ PUT: Update user profile
 export async function PUT(req: NextRequest) {
   await connectDB();
@@ -50,7 +64,7 @@ export async function PUT(req: NextRequest) {
       company,
     } = body;
 
-    const updateData: any = {
+    const updateData: UpdateData = {
       ...(name !== undefined && { name }),
       ...(bio !== undefined && { bio }),
       ...(skills !== undefined && { skills }),

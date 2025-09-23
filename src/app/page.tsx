@@ -35,7 +35,7 @@ export default function Home() {
         transition={{ duration: 0.8, ease: 'easeOut' }}
         className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white mb-10 relative z-10 tracking-tight drop-shadow-lg"
       >
-       COLBIN'S Recruitment <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 to-purple-400">Revolution</span>
+       COLBIN&apos;S Recruitment <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-300 to-purple-400">Revolution</span>
       </motion.h1>
 
       {/* Toggle Button */}

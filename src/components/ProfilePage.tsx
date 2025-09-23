@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { Input, Button, Spin, notification, Avatar, Select } from "antd";
+import { Input, Button, Spin, notification, Select } from "antd";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   UserOutlined,
@@ -25,13 +25,37 @@ interface User {
   portfolioUrl?: string;
   contactNumber?: string;
   location?: string;
-  // profileImage?: string;
+  profileImage?: string;
 }
+
+type FormData = {
+  name: string;
+  bio: string;
+  skills: string[];
+  experience: number;
+  education: string;
+  resumeUrl: string;
+  portfolioUrl: string;
+  contactNumber: string;
+  location: string;
+  profileImage?: string;
+};
 
 const ProfileDashboard: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [activeSection, setActiveSection] = useState<"edit" | "view">("edit");
-  const [formData, setFormData] = useState<any>({});
+  const [formData, setFormData] = useState<FormData>({
+    name: "",
+    bio: "",
+    skills: [],
+    experience: 0,
+    education: "",
+    resumeUrl: "",
+    portfolioUrl: "",
+    contactNumber: "",
+    location: "",
+    profileImage: "",
+  });
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [api, contextHolder] = notification.useNotification();
@@ -63,7 +87,7 @@ const ProfileDashboard: React.FC = () => {
     }
     fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` } })
       .then((res) => (res.ok ? res.json() : Promise.reject()))
-      .then((data) => {
+      .then((data: User) => {
         setUser(data);
         setFormData({
           name: data.name || "",
@@ -76,7 +100,7 @@ const ProfileDashboard: React.FC = () => {
                 (e: Education) =>
                   `${e.degree} at ${e.institution} (${e.yearOfCompletion})`
               )
-              .join("; ") || "",
+              .join("\n") || "",
           resumeUrl: data.resumeUrl || "",
           portfolioUrl: data.portfolioUrl || "",
           contactNumber: data.contactNumber || "",
@@ -91,36 +115,40 @@ const ProfileDashboard: React.FC = () => {
       });
   }, [api]);
 
-  const handleUpdate = async (e: React.FormEvent) => {
+  const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setUpdating(true);
     try {
-       if (formData.contactNumber) {
-    const phoneDigits = formData.contactNumber.replace(/\D/g, ""); // remove non-digit chars
-    if (phoneDigits.length !== 10) {
-      api.error({ message: "Invalid Phone Number", description: "Phone number must be 10 digits", placement: "topRight" });
-      setUpdating(false);
-      return;
-    }
-  }
-      // Parse education string back to array of objects
-     let educationArr: Education[] = [];
-if (formData.education && typeof formData.education === "string") {
-  educationArr = formData.education
-    .split("\n") // split by new lines
-    .map((edu: string) => {
-      const match = edu.trim().match(/^(.*?) at (.*?) \((\d{4})\)$/);
-      if (match) {
-        return {
-          degree: match[1].trim(),
-          institution: match[2].trim(),
-          yearOfCompletion: Number(match[3]),
-        };
+      if (formData.contactNumber) {
+        const phoneDigits = formData.contactNumber.replace(/\D/g, "");
+        if (phoneDigits.length !== 10) {
+          api.error({
+            message: "Invalid Phone Number",
+            description: "Phone number must be 10 digits",
+            placement: "topRight",
+          });
+          setUpdating(false);
+          return;
+        }
       }
-      return null;
-    })
-    .filter(Boolean) as Education[];
-}
+      // Parse education string back to array of objects
+      let educationArr: Education[] = [];
+      if (formData.education && typeof formData.education === "string") {
+        educationArr = formData.education
+          .split("\n")
+          .map((edu: string) => {
+            const match = edu.trim().match(/^(.*?) at (.*?) \((\d{4})\)$/);
+            if (match) {
+              return {
+                degree: match[1].trim(),
+                institution: match[2].trim(),
+                yearOfCompletion: Number(match[3]),
+              };
+            }
+            return null;
+          })
+          .filter((e): e is Education => Boolean(e));
+      }
 
       const body = {
         ...formData,
@@ -139,7 +167,7 @@ if (formData.education && typeof formData.education === "string") {
         body: JSON.stringify(body),
       });
       if (res.ok) {
-        const updated = await res.json();
+        const updated: User = await res.json();
         setUser(updated);
         api.success({ message: "Profile Updated", placement: "topRight" });
       } else {
@@ -165,25 +193,33 @@ if (formData.education && typeof formData.education === "string") {
       </div>
     );
 
- const fields = [
-  { label: "Full Name", key: "name", placeholder: "Enter your name" },
-  { label: "Bio", key: "bio", textarea: true, placeholder: "Tell us about yourself" },
-  { label: "Skills", key: "skills", select: true, placeholder: "Select or type skills" },
-  { label: "Experience (years)", key: "experience", type: "number", placeholder: "e.g., 5" },
-  { 
-    label: "Education", 
-    key: "education", 
-    textarea: true, 
-    placeholder: `Example:
+  type Field = {
+    label: string;
+    key: keyof FormData;
+    placeholder: string;
+    textarea?: boolean;
+    type?: string;
+    select?: boolean;
+  };
+
+  const fields: Field[] = [
+    { label: "Full Name", key: "name", placeholder: "Enter your name" },
+    { label: "Bio", key: "bio", textarea: true, placeholder: "Tell us about yourself" },
+    { label: "Skills", key: "skills", select: true, placeholder: "Select or type skills" },
+    { label: "Experience (years)", key: "experience", type: "number", placeholder: "e.g., 5" },
+    {
+      label: "Education",
+      key: "education",
+      textarea: true,
+      placeholder: `Example:
 BS Computer Science at MIT (2020)
 MS Software Engineering at Stanford (2022)`
-  },
-  { label: "Resume URL", key: "resumeUrl", placeholder: "e.g., https://your-resume.com" },
-  { label: "Portfolio URL", key: "portfolioUrl", placeholder: "e.g., https://your-portfolio.com" },
-  { label: "Contact Number", key: "contactNumber", placeholder: "e.g., +1 123-456-7890" },
-  { label: "Location", key: "location", placeholder: "e.g., New York, NY" },
-];
-
+    },
+    { label: "Resume URL", key: "resumeUrl", placeholder: "e.g., https://your-resume.com" },
+    { label: "Portfolio URL", key: "portfolioUrl", placeholder: "e.g., https://your-portfolio.com" },
+    { label: "Contact Number", key: "contactNumber", placeholder: "e.g., +1 123-456-7890" },
+    { label: "Location", key: "location", placeholder: "e.g., New York, NY" },
+  ];
 
   return (
     <>
@@ -197,52 +233,40 @@ MS Software Engineering at Stanford (2022)`
           className="w-72 bg-white shadow-lg flex flex-col"
         >
           <div className="p-6 flex items-center gap-4 border-b border-gray-200">
-            {/* <Avatar
-              src={user?.profileImage}
-              icon={!user?.profileImage && <UserOutlined />}
-              size={64}
-              className="ring-2 ring-gray-200"
-            />
-            <div>
-              <h2 className="text-xl font-semibold text-gray-800">{user?.name || "User"}</h2>
-              <p className="text-sm text-gray-500">{user?.email}</p>
-            </div> */}
             <Image src="/logo.png" alt="Logo" width={200} height={64} className="rounded-full" />
           </div>
-         <nav className="!flex !flex-col flex-1 gap-2 mt-4 space-y-3">
-  <Button
-    type={activeSection === "edit" ? "primary" : "default"}
-    icon={<EditOutlined />}
-    block
-    size="large"
-    className="!flex !items-center !justify-start rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-    onClick={() => setActiveSection("edit")}
-  >
-    Edit Profile
-  </Button>
-
-  <Button
-    type={activeSection === "view" ? "primary" : "default"}
-    icon={<UserOutlined />}
-    block
-    size="large"
-    className="!flex !items-center !justify-start rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
-    onClick={() => setActiveSection("view")}
-  >
-    View Profile
-  </Button>
-</nav>
-
+          <nav className="!flex !flex-col flex-1 gap-2 mt-4 space-y-3">
+            <Button
+              type={activeSection === "edit" ? "primary" : "default"}
+              icon={<EditOutlined />}
+              block
+              size="large"
+              className="!flex !items-center !justify-start rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+              onClick={() => setActiveSection("edit")}
+            >
+              Edit Profile
+            </Button>
+            <Button
+              type={activeSection === "view" ? "primary" : "default"}
+              icon={<UserOutlined />}
+              block
+              size="large"
+              className="!flex !items-center !justify-start rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+              onClick={() => setActiveSection("view")}
+            >
+              View Profile
+            </Button>
+          </nav>
           <div className="p-4 border-t border-gray-200">
-           <Button 
-  onClick={handleLogout}
-  icon={<LogoutOutlined />}
-  type="primary"
-  danger
-  block
->
-  Logout
-</Button>
+            <Button
+              onClick={handleLogout}
+              icon={<LogoutOutlined />}
+              type="primary"
+              danger
+              block
+            >
+              Logout
+            </Button>
           </div>
         </motion.aside>
 
@@ -372,13 +396,6 @@ MS Software Engineering at Stanford (2022)`
                   </p>
                   <p><strong className="font-medium">Contact:</strong> {user?.contactNumber || "—"}</p>
                   <p><strong className="font-medium">Location:</strong> {user?.location || "—"}</p>
-                  {/* {user?.profileImage && (
-                    <img
-                      src={user.profileImage}
-                      alt="Profile"
-                      className="w-32 h-32 rounded-full shadow-sm mt-4 object-cover"
-                    />
-                  )} */}
                 </div>
               </motion.div>
             )}
