@@ -1,182 +1,392 @@
 "use client";
-import React, { useEffect, useState } from 'react';
-import { Input, Button, notification, Spin } from 'antd';
-import { motion } from 'framer-motion';
-import { UserOutlined, EditOutlined, LogoutOutlined } from '@ant-design/icons';
+import React, { useEffect, useState } from "react";
+import { Input, Button, Spin, notification, Avatar, Select } from "antd";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  UserOutlined,
+  EditOutlined,
+  LogoutOutlined,
+} from "@ant-design/icons";
+import Image from "next/image";
 
-const ProfilePage = () => {
-  const [user, setUser] = useState<any>(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    bio: '',
-    skills: '',
-    experience: 0,
-    education: '',
-    resumeUrl: '',
-    portfolioUrl: '',
-    contactNumber: '',
-    location: '',
-    profileImage: ''
-  });
-  const [message, setMessage] = useState('');
+interface Education {
+  degree: string;
+  institution: string;
+  yearOfCompletion: number;
+}
+interface User {
+  email: string;
+  name?: string;
+  bio?: string;
+  skills?: string[];
+  experience?: number;
+  education?: Education[];
+  resumeUrl?: string;
+  portfolioUrl?: string;
+  contactNumber?: string;
+  location?: string;
+  // profileImage?: string;
+}
+
+const ProfileDashboard: React.FC = () => {
+  const [user, setUser] = useState<User | null>(null);
+  const [activeSection, setActiveSection] = useState<"edit" | "view">("edit");
+  const [formData, setFormData] = useState<any>({});
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
-
   const [api, contextHolder] = notification.useNotification();
 
+  // Predefined skills for dropdown
+  const predefinedSkills = [
+    "JavaScript",
+    "TypeScript",
+    "React",
+    "Node.js",
+    "Python",
+    "Java",
+    "C++",
+    "SQL",
+    "HTML",
+    "CSS",
+    "AWS",
+    "Docker",
+    "Git",
+    "GraphQL",
+    "MongoDB",
+  ];
+
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const token = localStorage.getItem("token");
     if (!token) {
-      window.location.href = '/';
+      window.location.href = "/";
       return;
     }
-
-    fetch('/api/profile', { headers: { Authorization: `Bearer ${token}` } })
-      .then(res => res.ok ? res.json() : Promise.reject())
-      .then(data => {
+    fetch("/api/profile", { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((data) => {
         setUser(data);
         setFormData({
-          name: data.name || '',
-          bio: data.bio || '',
-          skills: Array.isArray(data.skills) ? data.skills.join(', ') : '',
+          name: data.name || "",
+          bio: data.bio || "",
+          skills: data.skills || [],
           experience: data.experience || 0,
-          education: Array.isArray(data.education)
-            ? data.education.map((edu: any) => `${edu.degree} at ${edu.institution} (${edu.yearOfCompletion})`).join('; ')
-            : '',
-          resumeUrl: data.resumeUrl || '',
-          portfolioUrl: data.portfolioUrl || '',
-          contactNumber: data.contactNumber || '',
-          location: data.location || '',
-          profileImage: data.profileImage || ''
+          education:
+            data.education
+              ?.map(
+                (e: Education) =>
+                  `${e.degree} at ${e.institution} (${e.yearOfCompletion})`
+              )
+              .join("; ") || "",
+          resumeUrl: data.resumeUrl || "",
+          portfolioUrl: data.portfolioUrl || "",
+          contactNumber: data.contactNumber || "",
+          location: data.location || "",
+          profileImage: data.profileImage || "",
         });
         setLoading(false);
       })
       .catch(() => {
-        api.error({
-          message: 'Error Fetching Profile',
-          description: 'Failed to load your profile. Please try again.',
-          placement: 'topRight',
-          duration: 4,
-        });
-        setMessage('Error fetching profile');
+        api.error({ message: "Error", description: "Could not load profile" });
         setLoading(false);
       });
   }, [api]);
 
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = localStorage.getItem('token');
     setUpdating(true);
-
     try {
+       if (formData.contactNumber) {
+    const phoneDigits = formData.contactNumber.replace(/\D/g, ""); // remove non-digit chars
+    if (phoneDigits.length !== 10) {
+      api.error({ message: "Invalid Phone Number", description: "Phone number must be 10 digits", placement: "topRight" });
+      setUpdating(false);
+      return;
+    }
+  }
+      // Parse education string back to array of objects
+     let educationArr: Education[] = [];
+if (formData.education && typeof formData.education === "string") {
+  educationArr = formData.education
+    .split("\n") // split by new lines
+    .map((edu: string) => {
+      const match = edu.trim().match(/^(.*?) at (.*?) \((\d{4})\)$/);
+      if (match) {
+        return {
+          degree: match[1].trim(),
+          institution: match[2].trim(),
+          yearOfCompletion: Number(match[3]),
+        };
+      }
+      return null;
+    })
+    .filter(Boolean) as Education[];
+}
+
       const body = {
         ...formData,
-        skills: formData.skills.split(',').map((s: string) => s.trim()).filter(Boolean),
-        education: formData.education.split(';').map((edu: string) => {
-          const [degreeInstitution, year] = edu.split('(');
-          if (!degreeInstitution || !year) return null;
-          const [degree, institution] = degreeInstitution.split(' at ');
-          return {
-            degree: degree?.trim() || '',
-            institution: institution?.trim() || '',
-            yearOfCompletion: parseInt(year.replace(')', '').trim()) || undefined
-          };
-        }).filter(Boolean)
+        skills: Array.isArray(formData.skills)
+          ? formData.skills.map((s: string) => s.trim()).filter(Boolean)
+          : [],
+        education: educationArr,
       };
-
-      const res = await fetch('/api/profile', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      const token = localStorage.getItem("token");
+      const res = await fetch("/api/profile", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(body),
       });
-
-      const data = await res.json();
       if (res.ok) {
-        setUser(data);
-        api.success({ message: 'Profile Updated', description: 'Your profile has been updated successfully!', placement: 'topRight', duration: 4 });
-        setMessage('Profile updated successfully');
+        const updated = await res.json();
+        setUser(updated);
+        api.success({ message: "Profile Updated", placement: "topRight" });
       } else {
-        api.error({ message: 'Update Failed', description: data.error || 'Failed to update your profile.', placement: 'topRight', duration: 4 });
-        setMessage(data.error || 'Error updating profile');
+        api.error({ message: "Update Failed", placement: "topRight" });
       }
     } catch {
-      api.error({ message: 'Update Error', description: 'Failed to connect to the server. Please try again later.', placement: 'topRight', duration: 4 });
-      setMessage('Error updating profile');
+      api.error({ message: "Network Error", placement: "topRight" });
     } finally {
       setUpdating(false);
     }
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    api.success({ message: 'Logged Out', description: 'You have been logged out successfully.', placement: 'topRight', duration: 3 });
-    setTimeout(() => window.location.href = '/', 1000);
+    localStorage.removeItem("token");
+    api.success({ message: "Logged Out", placement: "topRight" });
+    setTimeout(() => (window.location.href = "/"), 700);
   };
 
-  if (loading) return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-indigo-950 to-blue-900">
-      <Spin size="large" className="text-white" />
-    </div>
-  );
+  if (loading)
+    return (
+      <div className="flex items-center justify-center h-screen bg-gray-100">
+        <Spin size="large" className="text-blue-600" />
+      </div>
+    );
 
-  if (!user) return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gray-900 via-indigo-950 to-blue-900">
-      <p className="text-white text-xl">Error loading profile. Redirecting...</p>
-    </div>
-  );
+ const fields = [
+  { label: "Full Name", key: "name", placeholder: "Enter your name" },
+  { label: "Bio", key: "bio", textarea: true, placeholder: "Tell us about yourself" },
+  { label: "Skills", key: "skills", select: true, placeholder: "Select or type skills" },
+  { label: "Experience (years)", key: "experience", type: "number", placeholder: "e.g., 5" },
+  { 
+    label: "Education", 
+    key: "education", 
+    textarea: true, 
+    placeholder: `Example:
+BS Computer Science at MIT (2020)
+MS Software Engineering at Stanford (2022)`
+  },
+  { label: "Resume URL", key: "resumeUrl", placeholder: "e.g., https://your-resume.com" },
+  { label: "Portfolio URL", key: "portfolioUrl", placeholder: "e.g., https://your-portfolio.com" },
+  { label: "Contact Number", key: "contactNumber", placeholder: "e.g., +1 123-456-7890" },
+  { label: "Location", key: "location", placeholder: "e.g., New York, NY" },
+];
+
 
   return (
     <>
       {contextHolder}
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-gray-900 via-indigo-950 to-blue-900">
-        <motion.div className="w-full max-w-4xl bg-white/10 backdrop-blur-xl rounded-2xl p-6 sm:p-8 shadow-2xl border border-white/20 flex flex-col md:flex-row gap-8">
-          
-          {/* Complete Profile Section */}
-          <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.2 }} className="flex-1 bg-white/5 rounded-xl p-6 flex flex-col gap-4">
-            <h2 className="text-2xl font-semibold text-white mb-4 flex items-center gap-2"><UserOutlined /> Complete Profile</h2>
-            <form onSubmit={handleUpdate} className="space-y-4 w-full">
-              <Input placeholder="Name" value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30 hover:border-teal-400 focus:border-teal-400 transition-all duration-300"/>
-              <Input.TextArea placeholder="Bio" value={formData.bio} onChange={e => setFormData({ ...formData, bio: e.target.value })} size="large" rows={3} className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30 hover:border-teal-400 focus:border-teal-400 transition-all duration-300"/>
-              <Input placeholder="Skills (comma separated)" value={formData.skills} onChange={e => setFormData({ ...formData, skills: e.target.value })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              <Input type="number" placeholder="Experience (years)" value={formData.experience} onChange={e => setFormData({ ...formData, experience: Number(e.target.value) })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              <Input.TextArea placeholder="Education (format: Degree at Institution (Year); ...)" value={formData.education} onChange={e => setFormData({ ...formData, education: e.target.value })} rows={3} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              <Input placeholder="Resume URL" value={formData.resumeUrl} onChange={e => setFormData({ ...formData, resumeUrl: e.target.value })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              <Input placeholder="Portfolio URL" value={formData.portfolioUrl} onChange={e => setFormData({ ...formData, portfolioUrl: e.target.value })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              <Input placeholder="Contact Number" value={formData.contactNumber} onChange={e => setFormData({ ...formData, contactNumber: e.target.value })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              <Input placeholder="Location" value={formData.location} onChange={e => setFormData({ ...formData, location: e.target.value })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              <Input placeholder="Profile Image URL" value={formData.profileImage} onChange={e => setFormData({ ...formData, profileImage: e.target.value })} size="large" className="rounded-lg bg-white/20 text-white placeholder-gray-400 border-white/30"/>
-              
-              <Button type="primary" htmlType="submit" loading={updating} size="large" className="w-full bg-gradient-to-r from-teal-400 to-purple-500 border-none text-white font-semibold rounded-lg hover:from-teal-500 hover:to-purple-600 transition-all duration-300">
-                Update Profile
-              </Button>
-            </form>
-            {message && <p className="mt-4 text-center text-gray-300">{message}</p>}
-          </motion.div>
+      <div className="flex h-screen bg-gray-100 font-sans text-gray-900">
+        {/* Sidebar */}
+        <motion.aside
+          initial={{ x: -300 }}
+          animate={{ x: 0 }}
+          transition={{ duration: 0.5, ease: "easeOut" }}
+          className="w-72 bg-white shadow-lg flex flex-col"
+        >
+          <div className="p-6 flex items-center gap-4 border-b border-gray-200">
+            {/* <Avatar
+              src={user?.profileImage}
+              icon={!user?.profileImage && <UserOutlined />}
+              size={64}
+              className="ring-2 ring-gray-200"
+            />
+            <div>
+              <h2 className="text-xl font-semibold text-gray-800">{user?.name || "User"}</h2>
+              <p className="text-sm text-gray-500">{user?.email}</p>
+            </div> */}
+            <Image src="/logo.png" alt="Logo" width={200} height={64} className="rounded-full" />
+          </div>
+         <nav className="!flex !flex-col flex-1 gap-2 mt-4 space-y-3">
+  <Button
+    type={activeSection === "edit" ? "primary" : "default"}
+    icon={<EditOutlined />}
+    block
+    size="large"
+    className="!flex !items-center !justify-start rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+    onClick={() => setActiveSection("edit")}
+  >
+    Edit Profile
+  </Button>
 
-          {/* Information Section */}
-          <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.5, delay: 0.3 }} className="flex-1 bg-white/5 rounded-xl p-6 flex flex-col gap-4">
-            <h2 className="text-2xl font-semibold text-white mb-4 flex items-center gap-2"><EditOutlined /> Information</h2>
-            <div className="space-y-2 text-white/90">
-              <p><span className="font-semibold">Email:</span> {user.email}</p>
-              <p><span className="font-semibold">Name:</span> {user.name || 'Not set'}</p>
-              <p><span className="font-semibold">Bio:</span> {user.bio || 'No bio yet'}</p>
-              <p><span className="font-semibold">Skills:</span> {Array.isArray(user.skills) ? user.skills.join(', ') : 'Not set'}</p>
-              <p><span className="font-semibold">Experience:</span> {user.experience || 0} years</p>
-              <p><span className="font-semibold">Education:</span> {Array.isArray(user.education) ? user.education.map((edu: any) => `${edu.degree} at ${edu.institution} (${edu.yearOfCompletion})`).join('; ') : 'Not set'}</p>
-              <p><span className="font-semibold">Resume:</span> {user.resumeUrl ? <a href={user.resumeUrl} target="_blank" rel="noopener noreferrer">View</a> : 'Not uploaded'}</p>
-              <p><span className="font-semibold">Portfolio:</span> {user.portfolioUrl || 'Not set'}</p>
-              <p><span className="font-semibold">Contact:</span> {user.contactNumber || 'Not set'}</p>
-              <p><span className="font-semibold">Location:</span> {user.location || 'Not set'}</p>
-              <p><span className="font-semibold">Profile Image:</span> {user.profileImage ? <img src={user.profileImage} alt="Profile" className="w-20 h-20 rounded-full mt-2"/> : 'Not set'}</p>
-            </div>
-            <Button onClick={handleLogout} size="large" icon={<LogoutOutlined />} className="w-full bg-gradient-to-r from-red-500 to-red-600 border-none text-white font-semibold rounded-lg hover:from-red-600 hover:to-red-700 transition-all duration-300 mt-4">
-              Logout
-            </Button>
-          </motion.div>
-        </motion.div>
-      </motion.div>
+  <Button
+    type={activeSection === "view" ? "primary" : "default"}
+    icon={<UserOutlined />}
+    block
+    size="large"
+    className="!flex !items-center !justify-start rounded-lg shadow-sm hover:shadow-md transition-all duration-200"
+    onClick={() => setActiveSection("view")}
+  >
+    View Profile
+  </Button>
+</nav>
+
+          <div className="p-4 border-t border-gray-200">
+           <Button 
+  onClick={handleLogout}
+  icon={<LogoutOutlined />}
+  type="primary"
+  danger
+  block
+>
+  Logout
+</Button>
+          </div>
+        </motion.aside>
+
+        {/* Main Content */}
+        <main className="flex-1 overflow-y-auto p-8">
+          <AnimatePresence mode="wait">
+            {activeSection === "edit" && (
+              <motion.div
+                key="edit"
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -30 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className="max-w-2xl mx-auto bg-white rounded-xl shadow-sm p-8"
+              >
+                <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                  <EditOutlined className="text-blue-500" /> Edit Profile
+                </h2>
+                <form onSubmit={handleUpdate} className="space-y-6">
+                  {fields.map(({ label, key, textarea, type, select, placeholder }) => (
+                    <div key={key}>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        {label}
+                      </label>
+                      {select ? (
+                        <Select
+                          mode="tags"
+                          value={formData[key]}
+                          onChange={(value) =>
+                            setFormData({ ...formData, [key]: value })
+                          }
+                          placeholder={placeholder}
+                          options={predefinedSkills.map((skill) => ({
+                            label: skill,
+                            value: skill,
+                          }))}
+                          className="w-full"
+                          dropdownStyle={{ zIndex: 1000 }}
+                        />
+                      ) : textarea ? (
+                        <Input.TextArea
+                          rows={4}
+                          value={formData[key]}
+                          onChange={(e) =>
+                            setFormData({ ...formData, [key]: e.target.value })
+                          }
+                          placeholder={placeholder}
+                          className="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 transition-all"
+                        />
+                      ) : (
+                        <Input
+                          type={type || "text"}
+                          value={formData[key]}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              [key]:
+                                type === "number"
+                                  ? Number(e.target.value)
+                                  : e.target.value,
+                            })
+                          }
+                          placeholder={placeholder}
+                          className="w-full rounded-lg border-gray-300 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 transition-all"
+                        />
+                      )}
+                    </div>
+                  ))}
+                  <Button
+                    htmlType="submit"
+                    loading={updating}
+                    type="primary"
+                    className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg py-2 text-base font-medium transition-colors"
+                  >
+                    Save Changes
+                  </Button>
+                </form>
+              </motion.div>
+            )}
+
+            {activeSection === "view" && (
+              <motion.div
+                key="view"
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -30 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className="max-w-2xl mx-auto bg-white rounded-xl shadow-sm p-8"
+              >
+                <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                  <UserOutlined className="text-blue-500" /> Profile Information
+                </h2>
+                <div className="space-y-5 text-gray-700">
+                  <p><strong className="font-medium">Email:</strong> {user?.email}</p>
+                  <p><strong className="font-medium">Name:</strong> {user?.name || "—"}</p>
+                  <p><strong className="font-medium">Bio:</strong> {user?.bio || "—"}</p>
+                  <p><strong className="font-medium">Skills:</strong> {user?.skills?.join(", ") || "—"}</p>
+                  <p><strong className="font-medium">Experience:</strong> {user?.experience || 0} years</p>
+                  <p>
+                    <strong className="font-medium">Education:</strong>{" "}
+                    {user?.education
+                      ?.map(
+                        (e) =>
+                          `${e.degree} at ${e.institution} (${e.yearOfCompletion})`
+                      )
+                      .join("; ") || "—"}
+                  </p>
+                  <p>
+                    <strong className="font-medium">Resume:</strong>{" "}
+                    {user?.resumeUrl ? (
+                      <a href={user.resumeUrl} className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
+                        View Resume
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </p>
+                  <p>
+                    <strong className="font-medium">Portfolio:</strong>{" "}
+                    {user?.portfolioUrl ? (
+                      <a href={user.portfolioUrl} className="text-blue-600 hover:underline" target="_blank" rel="noopener noreferrer">
+                        View Portfolio
+                      </a>
+                    ) : (
+                      "—"
+                    )}
+                  </p>
+                  <p><strong className="font-medium">Contact:</strong> {user?.contactNumber || "—"}</p>
+                  <p><strong className="font-medium">Location:</strong> {user?.location || "—"}</p>
+                  {/* {user?.profileImage && (
+                    <img
+                      src={user.profileImage}
+                      alt="Profile"
+                      className="w-32 h-32 rounded-full shadow-sm mt-4 object-cover"
+                    />
+                  )} */}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </main>
+      </div>
     </>
   );
 };
 
-export default ProfilePage;
+export default ProfileDashboard;

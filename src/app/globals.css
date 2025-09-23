@@ -29,3 +29,13 @@ body {
 .ant-notification {
   z-index: 9999 !important;
 }
+
+/* Remove the right border line from vertical tabs */
+.custom-tabs .ant-tabs-nav {
+  border-right: none !important;
+}
+
+/* Remove the default divider between tabs and content */
+.custom-tabs.ant-tabs-left > .ant-tabs-content-holder {
+  border-left: none !important;
+}
